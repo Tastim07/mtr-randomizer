@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>港鐵站隨機抽籤器｜互動線路圖｜中英站名</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Noto+Sans+HK:wght@400;600;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#070a0f;
+      --panel:#0b1018;
+      --panel2:#0a0e15;
+      --text:#eaf2ff;
+      --muted:#9ab0c9;
+
+      --red:#ff2b3a;
+      --cream:#f2e7c9;
+
+      --shadow: 0 18px 55px rgba(0,0,0,.55);
+      --radius:18px;
+
+      --gridA: rgba(242,231,201,.06);
+      --gridB: rgba(242,231,201,.02);
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      color:var(--text);
+      font-family: "Noto Sans HK", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      background:
+        repeating-linear-gradient(0deg, transparent 0 21px, var(--gridB) 21px 22px),
+        repeating-linear-gradient(90deg, transparent 0 21px, var(--gridB) 21px 22px),
+        linear-gradient(135deg, transparent 0 48%, var(--gridA) 48% 52%, transparent 52% 100%),
+        linear-gradient(45deg, transparent 0 48%, var(--gridA) 48% 52%, transparent 52% 100%),
+        radial-gradient(1000px 650px at 12% 15%, rgba(255,43,58,.18), transparent 55%),
+        radial-gradient(900px 600px at 86% 18%, rgba(0,255,180,.12), transparent 60%),
+        radial-gradient(900px 650px at 60% 92%, rgba(120,80,255,.12), transparent 60%),
+        var(--bg);
+    }
+
+    body::before, body::after{
+      content:"";
+      position:fixed;
+      pointer-events:none;
+      opacity:.55;
+      filter: drop-shadow(0 18px 40px rgba(0,0,0,.45));
+      z-index:0;
+    }
+    body::before{
+      width:420px; height:220px;
+      left:-90px; top:60px;
+      background: linear-gradient(135deg, rgba(255,43,58,.0), rgba(255,43,58,.35));
+      clip-path: polygon(0 0, 100% 0, 70% 100%, 0 70%);
+      border:1px solid rgba(255,43,58,.18);
+    }
+    body::after{
+      width:520px; height:260px;
+      right:-140px; bottom:-70px;
+      background: linear-gradient(45deg, rgba(255,43,58,.0), rgba(255,43,58,.28));
+      clip-path: polygon(30% 0, 100% 20%, 70% 100%, 0 80%);
+      border:1px solid rgba(255,43,58,.16);
+    }
+
+    .container{
+      position:relative;
+      z-index:1;
+      max-width: 1280px;
+      margin:0 auto;
+      padding:16px 16px 22px;
+    }
+
+    header{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:14px;
+      margin-bottom:12px;
+    }
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      line-height:1.1;
+    }
+    .title h1{
+      margin:0;
+      font-family: "Bangers", system-ui;
+      letter-spacing:1px;
+      font-size:34px;
+      color: var(--cream);
+      text-shadow: 0 10px 35px rgba(0,0,0,.6);
+    }
+    .title p{
+      margin:0;
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.35;
+      max-width: 860px;
+    }
+    .pill{
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(242,231,201,.16);
+      background: rgba(0,0,0,.22);
+      color: var(--muted);
+      white-space:nowrap;
+      text-decoration:none;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+    }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.03), transparent 45%),
+                  linear-gradient(180deg, var(--panel), var(--panel2));
+      border:1px solid rgba(242,231,201,.12);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .hd{
+      padding:14px 14px 10px;
+      border-bottom:1px solid rgba(242,231,201,.10);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .hd h2{
+      margin:0;
+      font-size:13px;
+      letter-spacing:.4px;
+      color:#e8f0ff;
+      text-transform:uppercase;
+      opacity:.9;
+    }
+    .bd{ padding:14px; }
+
+    /* ---------- SVG area ---------- */
+    .svgCard .bd{ padding:12px 12px 14px; }
+
+    .svgToolbar{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin-bottom:10px;
+    }
+    button{
+      appearance:none;
+      border:1px solid rgba(242,231,201,.16);
+      background: rgba(255,255,255,.04);
+      color: var(--text);
+      padding:10px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      font-weight:800;
+      letter-spacing:.2px;
+      transition: transform .05s ease, background .15s ease, border-color .15s ease;
+    }
+    button:hover{ background: rgba(255,255,255,.06); border-color: rgba(242,231,201,.26); }
+    button:active{ transform: translateY(1px); }
+    .primary{
+      border-color: rgba(0,255,180,.28);
+      background: linear-gradient(180deg, rgba(0,255,180,.12), rgba(0,255,180,.06));
+    }
+    .danger{
+      border-color: rgba(255,43,58,.30);
+      background: linear-gradient(180deg, rgba(255,43,58,.16), rgba(255,43,58,.06));
+    }
+    .ghost{
+      border-color: rgba(242,231,201,.14);
+      background: rgba(0,0,0,.18);
+    }
+
+    /* IMPORTANT: horizontal + vertical scroll for dense labels */
+    #svgMount{
+      overflow:auto;
+      border-radius: 16px;
+    }
+
+    svg{
+      display:block;
+      background: rgba(0,0,0,.16);
+      border:1px solid rgba(242,231,201,.12);
+      border-radius: 16px;
+      transform-origin: 0 0;
+    }
+
+    .linePath{
+      fill:none;
+      stroke-width: 14;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+      opacity:.95;
+      cursor:pointer;
+      transition: opacity .12s ease;
+      filter:none;
+    }
+    .linePath:hover{ opacity:1; }
+
+    .lineLabel{
+      font-family:"Bangers", system-ui;
+      letter-spacing: .9px;
+      font-size: 20px;
+      fill: var(--cream);
+      opacity:.95;
+      cursor:pointer;
+      user-select:none;
+      paint-order: stroke;
+      stroke: rgba(0,0,0,.75);
+      stroke-width: 5px;
+    }
+
+    /* station dot */
+    .stationDot{
+      cursor:pointer;
+      transition:none;
+    }
+
+    /* station text (show ALL) */
+    .stationText{
+      font-size: 12px;
+      fill: rgba(234,242,255,.95);
+      opacity:.92;
+      user-select:none;
+      paint-order: stroke;
+      stroke: rgba(0,0,0,.78);
+      stroke-width: 4px;
+    }
+
+    .dimmed{ opacity:.14 !important; }
+
+    .selectedGlow{
+      filter: drop-shadow(0 0 18px rgba(0,255,180,.55)) drop-shadow(0 0 28px rgba(0,255,180,.35));
+    }
+
+    .hint{
+      color: var(--muted);
+      font-size:12px;
+      line-height:1.45;
+      margin-top:8px;
+    }
+
+    /* ---------- Control panel (moved to bottom) ---------- */
+    .controlsGrid{
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:14px;
+      margin-top:14px;
+    }
+    @media (max-width: 980px){
+      .controlsGrid{ grid-template-columns: 1fr; }
+    }
+
+    .result{
+      padding:14px;
+      border-radius: 14px;
+      border:1px solid rgba(242,231,201,.14);
+      background: rgba(0,0,0,.22);
+    }
+    .stationBig{
+      font-weight:900;
+      font-size:28px;
+      letter-spacing:.2px;
+      margin:0 0 6px;
+      line-height:1.15;
+    }
+    .stationSub{
+      margin:0 0 10px;
+      color: var(--muted);
+      font-size:12.5px;
+      line-height:1.35;
+    }
+    .tags{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-top:10px;
+    }
+    .tag{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(242,231,201,.14);
+      background: rgba(255,255,255,.03);
+      font-size:12px;
+      color:#d5e4ff;
+    }
+    .dotUI{
+      width:9px; height:9px; border-radius:50%;
+      box-shadow: 0 0 16px rgba(255,255,255,.25);
+      display:inline-block;
+    }
+
+    .row{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      margin-top:12px;
+    }
+    input[type="text"]{
+      width:100%;
+      padding:10px 12px;
+      border-radius: 12px;
+      border:1px solid rgba(242,231,201,.16);
+      background: rgba(0,0,0,.22);
+      color: var(--text);
+      outline:none;
+    }
+    input::placeholder{ color: rgba(154,176,201,.8); }
+
+    .lines{
+      margin-top:10px;
+      display:grid;
+      gap:8px;
+      max-height: 320px;
+      overflow:auto;
+      padding-right:6px;
+    }
+    .lineItem{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px 10px;
+      border-radius: 12px;
+      border:1px solid rgba(242,231,201,.10);
+      background: rgba(255,255,255,.02);
+    }
+    .lineLeft{ display:flex; align-items:center; gap:10px; }
+    .lineName{ font-size:13px; font-weight:900; }
+    .lineCount{ font-size:12px; color:var(--muted); }
+    input[type="checkbox"]{
+      width:18px; height:18px;
+      accent-color: #00ffb4;
+      cursor:pointer;
+    }
+
+    /* PDF */
+    .mapWrap{
+      height: 520px;
+      min-height: 360px;
+      border-top:1px solid rgba(242,231,201,.10);
+      background:#fff;
+    }
+    iframe{ width:100%; height:100%; border:0; }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <h1>MTR Randomizer</h1>
+        <p>SVG：每站名中英全顯示；線名喺色帶上方；線與線之間加闊。點線＝篩選；點站＝鎖定抽中。</p>
+      </div>
+      <span class="pill" id="statPill">載入中…</span>
+    </header>
+
+    <!-- TOP: SVG -->
+    <section class="card svgCard">
+      <div class="hd">
+        <h2>互動線路圖（SVG）</h2>
+        <span class="pill">橫向/縱向可捲｜支援放大</span>
+      </div>
+      <div class="bd">
+        <div class="svgToolbar">
+          <button id="zoomIn">＋ 放大</button>
+          <button id="zoomOut">－ 縮小</button>
+          <button id="zoomReset" class="ghost">重設視角</button>
+          <span class="pill" id="activePill">已選 0 條線</span>
+        </div>
+        <div id="svgMount"></div>
+        <div class="hint">提示：如果字多，先放大（＋）再用滑鼠/觸控板橫向捲。</div>
+      </div>
+    </section>
+
+    <!-- BOTTOM: controls + PDF -->
+    <div class="controlsGrid">
+      <section class="card">
+        <div class="hd">
+          <h2>篩選＋抽籤</h2>
+          <span class="pill" id="poolHint">可抽：—</span>
+        </div>
+        <div class="bd">
+          <div class="result">
+            <div class="stationBig" id="pickedName">—</div>
+            <div class="stationSub" id="pickedSub">按「🎲 隨機抽一個」，或者直接喺上面點站。</div>
+            <div class="tags" id="pickedTags">
+              <span class="tag"><span class="dotUI" style="background:#8aa2b8"></span>未抽籤</span>
+            </div>
+
+            <div class="svgToolbar" style="margin-top:12px;">
+              <button class="primary" id="btnPick">🎲 隨機抽一個</button>
+              <button id="btnPick3">🎲 抽 3 個（不重複）</button>
+              <button class="ghost" id="btnClearLock">解除鎖定站</button>
+              <button class="danger" id="btnReset">重設篩選</button>
+            </div>
+
+            <div class="row">
+              <input id="kw" type="text" placeholder="（可選）站名關鍵字：金鐘 / Admiralty / 將軍澳 / Tseung Kwan O…" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <div class="svgToolbar" style="margin:0 0 8px 0;">
+              <button id="btnAll">全選線路</button>
+              <button id="btnNone">全不選（=全部線）</button>
+            </div>
+            <div class="lines" id="linesList"></div>
+            <div class="hint">註：「全不選」代表不限定線路（即全部線都計）。</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="hd">
+          <h2>港鐵官方路線圖（PDF）</h2>
+          <a class="pill" href="https://www.mtr.com.hk/archive/en/services/routemap.pdf" target="_blank" rel="noopener">新分頁打開</a>
+        </div>
+        <div class="mapWrap">
+          <iframe title="MTR system map (PDF)" src="https://www.mtr.com.hk/archive/en/services/routemap.pdf#view=FitH"></iframe>
+        </div>
+      </section>
+    </div>
+  </div>
+
+<script>
+  // Lines (Heavy Rail)
+  const LINES = [
+    { key:"EAL", name:"東鐵綫 East Rail", color:"#5eb6ff" },
+    { key:"KTL", name:"觀塘綫 Kwun Tong", color:"#50d25a" },
+    { key:"TWL", name:"荃灣綫 Tsuen Wan", color:"#ff2b3a" },
+    { key:"ISL", name:"港島綫 Island", color:"#1d3cff" },
+    { key:"TCL", name:"東涌綫 Tung Chung", color:"#ff9a2e" },
+    { key:"AEL", name:"機場快綫 Airport Express", color:"#2cc6b6" },
+    { key:"TKL", name:"將軍澳綫 Tseung Kwan O", color:"#a35af7" },
+    { key:"TML", name:"屯馬綫 Tuen Ma", color:"#9b5b2e" },
+    { key:"DRL", name:"迪士尼綫 Disneyland Resort", color:"#ff59c7" },
+    { key:"SIL", name:"南港島綫 South Island", color:"#b7d234" },
+  ];
+
+  // Station dictionary: id -> {zh,en}
+  const ST = {
+    CEN:{zh:"中環",en:"Central"},
+    ADM:{zh:"金鐘",en:"Admiralty"},
+    EXC:{zh:"會展",en:"Exhibition Centre"},
+    HUH:{zh:"紅磡",en:"Hung Hom"},
+    ETS:{zh:"尖東",en:"East Tsim Sha Tsui"},
+    TST:{zh:"尖沙咀",en:"Tsim Sha Tsui"},
+    JOR:{zh:"佐敦",en:"Jordan"},
+    YMT:{zh:"油麻地",en:"Yau Ma Tei"},
+    MOK:{zh:"旺角",en:"Mong Kok"},
+    PRE:{zh:"太子",en:"Prince Edward"},
+    SSP:{zh:"深水埗",en:"Sham Shui Po"},
+    CSW:{zh:"長沙灣",en:"Cheung Sha Wan"},
+    LCK:{zh:"荔枝角",en:"Lai Chi Kok"},
+    MFF:{zh:"美孚",en:"Mei Foo"},
+    LKP:{zh:"荔景",en:"Lai King"},
+    HOK:{zh:"香港",en:"Hong Kong"},
+    KOW:{zh:"九龍",en:"Kowloon"},
+    OLY:{zh:"奧運",en:"Olympic"},
+    NAC:{zh:"南昌",en:"Nam Cheong"},
+    AUS:{zh:"柯士甸",en:"Austin"},
+    WAC:{zh:"灣仔",en:"Wan Chai"},
+    CAB:{zh:"銅鑼灣",en:"Causeway Bay"},
+    TIH:{zh:"天后",en:"Tin Hau"},
+    FOH:{zh:"炮台山",en:"Fortress Hill"},
+    NOP:{zh:"北角",en:"North Point"},
+    QUB:{zh:"鰂魚涌",en:"Quarry Bay"},
+    TAK:{zh:"太古",en:"Tai Koo"},
+    SWH:{zh:"西灣河",en:"Sai Wan Ho"},
+    SKW:{zh:"筲箕灣",en:"Shau Kei Wan"},
+    HFC:{zh:"杏花邨",en:"Heng Fa Chuen"},
+    CWH:{zh:"柴灣",en:"Chai Wan"},
+    KET:{zh:"堅尼地城",en:"Kennedy Town"},
+    HKU:{zh:"香港大學",en:"HKU"},
+    SYP:{zh:"西營盤",en:"Sai Ying Pun"},
+    SHW:{zh:"上環",en:"Sheung Wan"},
+    OCP:{zh:"海洋公園",en:"Ocean Park"},
+    WCH:{zh:"黃竹坑",en:"Wong Chuk Hang"},
+    LET:{zh:"利東",en:"Lei Tung"},
+    SOH:{zh:"海怡半島",en:"South Horizons"},
+
+    MKE:{zh:"旺角東",en:"Mong Kok East"},
+    KOT:{zh:"九龍塘",en:"Kowloon Tong"},
+    TAW:{zh:"大圍",en:"Tai Wai"},
+    SHT:{zh:"沙田",en:"Sha Tin"},
+    FOT:{zh:"火炭",en:"Fo Tan"},
+    RAC:{zh:"馬場",en:"Racecourse"},
+    UNI:{zh:"大學",en:"University"},
+    TAP:{zh:"大埔墟",en:"Tai Po Market"},
+    TWO:{zh:"太和",en:"Tai Wo"},
+    FAN:{zh:"粉嶺",en:"Fanling"},
+    SHS:{zh:"上水",en:"Sheung Shui"},
+    LOW:{zh:"羅湖",en:"Lo Wu"},
+    LMC:{zh:"落馬洲",en:"Lok Ma Chau"},
+
+    WHA:{zh:"黃埔",en:"Whampoa"},
+    HOM:{zh:"何文田",en:"Ho Man Tin"},
+    SKM:{zh:"石硤尾",en:"Shek Kip Mei"},
+    LOF:{zh:"樂富",en:"Lok Fu"},
+    WTS:{zh:"黃大仙",en:"Wong Tai Sin"},
+    DIH:{zh:"鑽石山",en:"Diamond Hill"},
+    CHH:{zh:"彩虹",en:"Choi Hung"},
+    KOB:{zh:"九龍灣",en:"Kowloon Bay"},
+    NTK:{zh:"牛頭角",en:"Ngau Tau Kok"},
+    KWT:{zh:"觀塘",en:"Kwun Tong"},
+    LMT:{zh:"藍田",en:"Lam Tin"},
+    YAT:{zh:"油塘",en:"Yau Tong"},
+    TIK:{zh:"調景嶺",en:"Tiu Keng Leng"},
+
+    TSU:{zh:"荃灣",en:"Tsuen Wan"},
+    TWH:{zh:"大窩口",en:"Tai Wo Hau"},
+    KWH:{zh:"葵興",en:"Kwai Hing"},
+    KWF:{zh:"葵芳",en:"Kwai Fong"},
+
+    TUC:{zh:"東涌",en:"Tung Chung"},
+    SUN:{zh:"欣澳",en:"Sunny Bay"},
+    TSY:{zh:"青衣",en:"Tsing Yi"},
+    AIR:{zh:"機場",en:"Airport"},
+    AWE:{zh:"博覽館",en:"AsiaWorld-Expo"},
+
+    TKO:{zh:"將軍澳",en:"Tseung Kwan O"},
+    HAH:{zh:"坑口",en:"Hang Hau"},
+    POA:{zh:"寶琳",en:"Po Lam"},
+    LHP:{zh:"康城",en:"LOHAS Park"},
+
+    WKS:{zh:"烏溪沙",en:"Wu Kai Sha"},
+    MOS:{zh:"馬鞍山",en:"Ma On Shan"},
+    HEO:{zh:"恆安",en:"Heng On"},
+    TSH:{zh:"大水坑",en:"Tai Shui Hang"},
+    SHM:{zh:"石門",en:"Shek Mun"},
+    CIO:{zh:"第一城",en:"City One"},
+    STW:{zh:"沙田圍",en:"Sha Tin Wai"},
+    CKT:{zh:"車公廟",en:"Che Kung Temple"},
+    HIK:{zh:"顯徑",en:"Hin Keng"},
+    KAT:{zh:"啟德",en:"Kai Tak"},
+    SWT:{zh:"宋皇臺",en:"Sung Wong Toi"},
+    TKW:{zh:"土瓜灣",en:"To Kwa Wan"},
+    KSR:{zh:"錦上路",en:"Kam Sheung Road"},
+    YUL:{zh:"元朗",en:"Yuen Long"},
+    LOP:{zh:"朗屏",en:"Long Ping"},
+    TSW:{zh:"天水圍",en:"Tin Shui Wai"},
+    SIH:{zh:"兆康",en:"Siu Hong"},
+    TUM:{zh:"屯門",en:"Tuen Mun"},
+    TWW:{zh:"荃灣西",en:"Tsuen Wan West"},
+
+    DIR:{zh:"迪士尼",en:"Disneyland Resort"},
+  };
+
+  // Station sequences per line
+  const LINE_STATIONS = {
+    EAL:["ADM","EXC","HUH","MKE","KOT","TAW","SHT","FOT","RAC","UNI","TAP","TWO","FAN","SHS","LOW","LMC"],
+    KTL:["WHA","HOM","YMT","MOK","PRE","SKM","KOT","LOF","WTS","DIH","CHH","KOB","NTK","KWT","LMT","YAT","TIK"],
+    TWL:["TSU","TWH","KWH","KWF","LKP","MFF","LCK","CSW","SSP","PRE","MOK","YMT","JOR","TST","ADM","CEN"],
+    ISL:["KET","HKU","SYP","SHW","CEN","ADM","WAC","CAB","TIH","FOH","NOP","QUB","TAK","SWH","SKW","HFC","CWH"],
+    TCL:["TUC","SUN","TSY","LKP","NAC","OLY","KOW","HOK"],
+    AEL:["HOK","KOW","TSY","AIR","AWE"],
+    TKL:["NOP","QUB","YAT","TIK","TKO","HAH","POA","LHP"],
+    TML:["WKS","MOS","HEO","TSH","SHM","CIO","STW","CKT","TAW","HIK","DIH","KAT","SWT","TKW","HOM","HUH","ETS","AUS","NAC","MFF","TWW","KSR","YUL","LOP","TSW","SIH","TUM"],
+    DRL:["SUN","DIR"],
+    SIL:["ADM","OCP","WCH","LET","SOH"],
+  };
+
+  const $ = (s)=>document.querySelector(s);
+  const linesListEl = $("#linesList");
+  const pickedNameEl = $("#pickedName");
+  const pickedSubEl = $("#pickedSub");
+  const pickedTagsEl = $("#pickedTags");
+  const statPillEl = $("#statPill");
+  const activePillEl = $("#activePill");
+  const poolHintEl = $("#poolHint");
+  const kwEl = $("#kw");
+
+  const state = {
+    selectedLines: new Set(),   // empty => all
+    keyword: "",
+    lockedStationId: null,
+  };
+
+  // stationId -> [lineKeys]
+  const stationToLines = (() => {
+    const m = new Map();
+    for (const [lk, arr] of Object.entries(LINE_STATIONS)){
+      for (const id of arr){
+        if(!m.has(id)) m.set(id, []);
+        m.get(id).push(lk);
+      }
+    }
+    return m;
+  })();
+
+  function stationLabel(id){
+    const s = ST[id];
+    if(!s) return id;
+    return `${s.zh} ${s.en}`;
+  }
+
+  function selectedLineObjects(){
+    return state.selectedLines.size===0 ? LINES : LINES.filter(l=>state.selectedLines.has(l.key));
+  }
+
+  function poolStationIds(){
+    const lines = selectedLineObjects().map(l=>l.key);
+    const set = new Set();
+    for (const lk of lines){
+      for (const id of (LINE_STATIONS[lk]||[])) set.add(id);
+    }
+    let arr = [...set];
+
+    const kw = state.keyword.trim().toLowerCase();
+    if(kw){
+      arr = arr.filter(id=>{
+        const s = ST[id];
+        const z = (s?.zh||"").toLowerCase();
+        const e = (s?.en||"").toLowerCase();
+        return z.includes(kw) || e.includes(kw) || stationLabel(id).toLowerCase().includes(kw);
+      });
+    }
+    arr.sort((a,b)=>stationLabel(a).localeCompare(stationLabel(b), "zh-HK"));
+    return arr;
+  }
+
+  function poolStationIdsAll(){
+    const set = new Set();
+    for (const lk of Object.keys(LINE_STATIONS)){
+      for (const id of LINE_STATIONS[lk]) set.add(id);
+    }
+    return [...set];
+  }
+
+  function randPick(arr){
+    return arr[Math.floor(Math.random()*arr.length)];
+  }
+
+  function renderPicked(stationId, extraNote=""){
+    if(!stationId){
+      pickedNameEl.textContent = "—";
+      pickedSubEl.textContent = "抽唔到（可抽池為 0）";
+      pickedTagsEl.innerHTML = `<span class="tag"><span class="dotUI" style="background:#8aa2b8"></span>可抽池為 0</span>`;
+      return;
+    }
+    const s = ST[stationId];
+    pickedNameEl.textContent = `${s.zh} ${s.en}`;
+    const lines = (stationToLines.get(stationId) || []).map(k=>LINES.find(l=>l.key===k)).filter(Boolean);
+
+    pickedSubEl.textContent = `${extraNote}${extraNote? "｜":""}站碼：${stationId}`;
+
+    pickedTagsEl.innerHTML = lines.map(l=>{
+      return `<span class="tag"><span class="dotUI" style="background:${l.color}"></span>${l.name}</span>`;
+    }).join("") || `<span class="tag"><span class="dotUI" style="background:#8aa2b8"></span>未找到所屬線路</span>`;
+  }
+
+  function updateStats(){
+    const allUnique = poolStationIdsAll();
+    const pool = poolStationIds();
+    statPillEl.textContent = `重鐵站（去重）≈ ${allUnique.length}｜可抽：${pool.length}`;
+    activePillEl.textContent = `已選 ${state.selectedLines.size} 條線`;
+    poolHintEl.textContent = `可抽：${pool.length} 站${state.lockedStationId ? "（已鎖定 1 站）" : ""}`;
+  }
+
+  function renderLineList(){
+    linesListEl.innerHTML = "";
+    for (const line of LINES){
+      const checked = state.selectedLines.has(line.key);
+      const row = document.createElement("div");
+      row.className = "lineItem";
+      row.innerHTML = `
+        <div class="lineLeft">
+          <span class="dotUI" style="background:${line.color}"></span>
+          <div>
+            <div class="lineName">${line.name}</div>
+            <div class="lineCount">${(LINE_STATIONS[line.key]||[]).length} 站</div>
+          </div>
+        </div>
+        <input type="checkbox" ${checked ? "checked":""} />
+      `;
+      const cb = row.querySelector("input");
+      cb.addEventListener("change", ()=>{
+        if(cb.checked) state.selectedLines.add(line.key);
+        else state.selectedLines.delete(line.key);
+        syncSvgDim();
+        updateStats();
+      });
+      linesListEl.appendChild(row);
+    }
+  }
+
+  /* -------- SVG build: more spacing + labels above + show ALL station names -------- */
+  let scale = 1;
+
+  function applyZoom(){
+    const svg = document.querySelector("#svgMount svg");
+    if(!svg) return;
+    svg.style.transform = `scale(${scale})`;
+  }
+
+  function buildSvg(){
+    // Wider viewBox so every station name has room
+    const width = 2000;     // <— 大幅加闊
+    const rowGap = 90;      // <— 線與線之間更疏
+    const topPad = 90;
+    const leftPad = 140;
+    const rightPad = 80;
+
+    const lineOrder = ["ISL","TWL","KTL","TKL","SIL","DRL","TCL","AEL","EAL","TML"];
+
+    const height = topPad + rowGap*(lineOrder.length-1) + 120;
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("width", "100%");
+    svg.setAttribute("height", "520");
+
+    const bg = document.createElementNS(svgNS, "rect");
+    bg.setAttribute("x","0"); bg.setAttribute("y","0");
+    bg.setAttribute("width", width); bg.setAttribute("height", height);
+    bg.setAttribute("rx","16");
+    bg.setAttribute("fill","rgba(0,0,0,.05)");
+    svg.appendChild(bg);
+
+    lineOrder.forEach((lk, rowIndex)=>{
+      const line = LINES.find(l=>l.key===lk);
+      if(!line) return;
+
+      const stations = LINE_STATIONS[lk] || [];
+      const y = topPad + rowIndex*rowGap;
+
+      const count = stations.length;
+      const span = (width - leftPad - rightPad);
+      const step = count>1 ? span/(count-1) : span;
+
+      // line name ABOVE the color line
+      const label = document.createElementNS(svgNS, "text");
+      label.setAttribute("class","lineLabel");
+      label.setAttribute("x", 24);
+      label.setAttribute("y", y - 26);
+      label.textContent = line.name;
+      label.setAttribute("data-line", lk);
+      label.addEventListener("click", ()=>toggleLine(lk));
+      svg.appendChild(label);
+
+      // path
+      let d = "";
+      for(let i=0;i<count;i++){
+        const x = leftPad + i*step;
+        d += (i===0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
+      }
+      const g = document.createElementNS(svgNS, "g");
+      g.setAttribute("data-line", lk);
+
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("class","linePath");
+      path.setAttribute("stroke", line.color);
+      path.setAttribute("d", d);
+      path.addEventListener("click", ()=>toggleLine(lk));
+      g.appendChild(path);
+
+      // stations (dot + name for EVERY station)
+      stations.forEach((id, i)=>{
+        const x = leftPad + i*step;
+
+        const dot = document.createElementNS(svgNS, "circle");
+        dot.setAttribute("class","stationDot");
+        dot.setAttribute("cx", x);
+        dot.setAttribute("cy", y);
+        dot.setAttribute("r", 6.5);
+        dot.setAttribute("fill", "rgba(234,242,255,.95)");
+        dot.setAttribute("stroke", "rgba(0,0,0,.75)");
+        dot.setAttribute("stroke-width", "2");
+        dot.setAttribute("data-station", id);
+        dot.addEventListener("click", (e)=>{
+          e.stopPropagation();
+          lockStation(id);
+        });
+        g.appendChild(dot);
+
+        // ALL names shown — alternate above/below to reduce overlap
+        const t = document.createElementNS(svgNS, "text");
+        t.setAttribute("class","stationText");
+        t.setAttribute("x", x);
+        t.setAttribute("text-anchor", "middle");
+
+        const above = (i % 2 === 0);
+        t.setAttribute("y", above ? (y - 14) : (y + 26));
+        t.textContent = stationLabel(id);
+
+        t.addEventListener("click", (e)=>{
+          e.stopPropagation();
+          lockStation(id);
+        });
+        g.appendChild(t);
+      });
+
+      svg.appendChild(g);
+    });
+
+    const mount = $("#svgMount");
+    mount.innerHTML = "";
+    mount.appendChild(svg);
+
+    applyZoom();
+    syncSvgDim();
+    syncSvgLockGlow();
+  }
+
+  function toggleLine(lineKey){
+    if(state.selectedLines.has(lineKey)) state.selectedLines.delete(lineKey);
+    else state.selectedLines.add(lineKey);
+    renderLineList();
+    syncSvgDim();
+    updateStats();
+  }
+
+  function lockStation(stationId){
+    state.lockedStationId = stationId;
+    renderPicked(stationId, "已鎖定");
+    syncSvgLockGlow();
+    updateStats();
+  }
+
+  function clearLock(){
+    state.lockedStationId = null;
+    syncSvgLockGlow();
+    updateStats();
+  }
+
+  function syncSvgDim(){
+    const svg = $("#svgMount svg");
+    if(!svg) return;
+
+    const active = state.selectedLines;
+    const allMode = active.size===0;
+
+    svg.querySelectorAll("[data-line]").forEach(node=>{
+      const lk = node.getAttribute("data-line");
+      const dim = (!allMode && !active.has(lk));
+
+      // if node is label text:
+      if(node.classList && node.classList.contains("lineLabel")){
+        node.classList.toggle("dimmed", dim);
+      }else{
+        node.querySelectorAll(".linePath, .stationDot, .stationText").forEach(el=>{
+          el.classList.toggle("dimmed", dim);
+        });
+      }
+    });
+  }
+
+  function syncSvgLockGlow(){
+    const svg = $("#svgMount svg");
+    if(!svg) return;
+    svg.querySelectorAll(".stationDot").forEach(dot=>{
+      dot.classList.remove("selectedGlow");
+      if(state.lockedStationId && dot.getAttribute("data-station")===state.lockedStationId){
+        dot.classList.add("selectedGlow");
+      }
+    });
+  }
+
+  // buttons
+  $("#btnPick").addEventListener("click", ()=>{
+    if(state.lockedStationId){
+      renderPicked(state.lockedStationId, "已鎖定");
+      return;
+    }
+    const pool = poolStationIds();
+    const id = pool.length ? randPick(pool) : null;
+    renderPicked(id, id ? "隨機抽中" : "");
+  });
+
+  $("#btnPick3").addEventListener("click", ()=>{
+    if(state.lockedStationId){
+      renderPicked(state.lockedStationId, "已鎖定（抽 3 個已略過）");
+      return;
+    }
+    const pool = poolStationIds();
+    if(pool.length===0){ renderPicked(null); return; }
+
+    const copy = [...pool];
+    const picked = [];
+    const n = Math.min(3, copy.length);
+    for(let i=0;i<n;i++){
+      const idx = Math.floor(Math.random()*copy.length);
+      picked.push(copy.splice(idx,1)[0]);
+    }
+    pickedNameEl.textContent = picked.map(id=>stationLabel(id)).join(" / ");
+    pickedSubEl.textContent = `共抽 ${picked.length} 個（不重複）`;
+    pickedTagsEl.innerHTML = `<span class="tag"><span class="dotUI" style="background:#00ffb4"></span>抽 3 個完成</span>`;
+  });
+
+  $("#btnClearLock").addEventListener("click", ()=>{
+    clearLock();
+    pickedNameEl.textContent = "—";
+    pickedSubEl.textContent = "已解除鎖定。你可以再抽籤或點站。";
+    pickedTagsEl.innerHTML = `<span class="tag"><span class="dotUI" style="background:#8aa2b8"></span>未抽籤</span>`;
+  });
+
+  $("#btnReset").addEventListener("click", ()=>{
+    state.selectedLines.clear();
+    state.keyword = "";
+    state.lockedStationId = null;
+    kwEl.value = "";
+    renderLineList();
+    syncSvgDim();
+    syncSvgLockGlow();
+    pickedNameEl.textContent = "—";
+    pickedSubEl.textContent = "已重設。按「🎲 隨機抽一個」，或者喺上面點站。";
+    pickedTagsEl.innerHTML = `<span class="tag"><span class="dotUI" style="background:#8aa2b8"></span>未抽籤</span>`;
+    updateStats();
+  });
+
+  $("#btnAll").addEventListener("click", ()=>{
+    state.selectedLines = new Set(LINES.map(l=>l.key));
+    renderLineList();
+    syncSvgDim();
+    updateStats();
+  });
+
+  $("#btnNone").addEventListener("click", ()=>{
+    state.selectedLines.clear();
+    renderLineList();
+    syncSvgDim();
+    updateStats();
+  });
+
+  kwEl.addEventListener("input", (e)=>{
+    state.keyword = e.target.value || "";
+    updateStats();
+  });
+
+  // Zoom
+  $("#zoomIn").addEventListener("click", ()=>{
+    scale = Math.min(2.6, scale + 0.15);
+    applyZoom();
+  });
+  $("#zoomOut").addEventListener("click", ()=>{
+    scale = Math.max(0.6, scale - 0.15);
+    applyZoom();
+  });
+  $("#zoomReset").addEventListener("click", ()=>{
+    scale = 1;
+    applyZoom();
+  });
+
+  // init
+  renderLineList();
+  buildSvg();
+  updateStats();
+</script>
+</body>
+</html>
