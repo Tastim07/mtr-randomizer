@@ -184,6 +184,8 @@
     #svgMount{
       overflow:auto;
       border-radius: 16px;
+      cursor: grab;            /* NEW: drag hint */
+      touch-action: pan-x pan-y;
     }
 
     svg{
@@ -200,23 +202,23 @@
       stroke-linecap:round;
       stroke-linejoin:round;
       opacity:.95;
-      cursor:pointer;
+      cursor: default;         /* NEW: not clickable */
       transition: opacity .12s ease;
       filter:none;
+      pointer-events: none;    /* NEW: avoid misclick line */
     }
-    .linePath:hover{ opacity:1; }
 
     .lineLabel{
       font-family:"Bangers", system-ui;
-      letter-spacing: .9px;
-      font-size: 20px;
+      letter-spacing: 1px;
+      font-size: 28px;         /* NEW bigger */
       fill: var(--cream);
       opacity:.95;
       cursor:pointer;
       user-select:none;
       paint-order: stroke;
       stroke: rgba(0,0,0,.75);
-      stroke-width: 5px;
+      stroke-width: 6px;
     }
 
     /* station dot */
@@ -227,19 +229,26 @@
 
     /* station text (show ALL) */
     .stationText{
-      font-size: 12px;
-      fill: rgba(234,242,255,.95);
-      opacity:.92;
+      font-size: 17px;         /* NEW bigger */
+      fill: rgba(234,242,255,.97);
+      opacity:.98;
       user-select:none;
       paint-order: stroke;
-      stroke: rgba(0,0,0,.78);
-      stroke-width: 4px;
+      stroke: rgba(0,0,0,.80);
+      stroke-width: 5px;
+      cursor: pointer;
     }
 
     .dimmed{ opacity:.14 !important; }
 
     .selectedGlow{
       filter: drop-shadow(0 0 18px rgba(0,255,180,.55)) drop-shadow(0 0 28px rgba(0,255,180,.35));
+    }
+
+    /* NEW: locked becomes RED */
+    .lockedDot{
+      fill: var(--red) !important;
+      stroke: rgba(0,0,0,.85) !important;
     }
 
     .hint{
@@ -362,7 +371,7 @@
     <header>
       <div class="title">
         <h1>MTR Randomizer</h1>
-        <p>SVG：每站名中英全顯示；線名喺色帶上方；線與線之間加闊。點線＝篩選；點站＝鎖定抽中。</p>
+        <p>SVG：每站名中英全顯示；線名喺色帶上方；線與線之間加闊。點線名＝篩選；點站＝鎖定抽中。</p>
       </div>
       <span class="pill" id="statPill">載入中…</span>
     </header>
@@ -371,7 +380,7 @@
     <section class="card svgCard">
       <div class="hd">
         <h2>互動線路圖（SVG）</h2>
-        <span class="pill">橫向/縱向可捲｜支援放大</span>
+        <span class="pill">可拖拉移動｜支援放大</span>
       </div>
       <div class="bd">
         <div class="svgToolbar">
@@ -381,7 +390,7 @@
           <span class="pill" id="activePill">已選 0 條線</span>
         </div>
         <div id="svgMount"></div>
-        <div class="hint">提示：如果字多，先放大（＋）再用滑鼠/觸控板橫向捲。</div>
+        <div class="hint">提示：放大後可「按住拖」移動地圖；只點「路線名」才會選線，避免誤觸。</div>
       </div>
     </section>
 
@@ -428,6 +437,15 @@
           <h2>港鐵官方路線圖（PDF）</h2>
           <a class="pill" href="https://www.mtr.com.hk/archive/en/services/routemap.pdf" target="_blank" rel="noopener">新分頁打開</a>
         </div>
+
+        <!-- NEW: mobile fallback button -->
+        <div id="pdfMobile" style="display:none; padding:12px 14px;">
+          <button class="primary" onclick="window.open('https://www.mtr.com.hk/archive/en/services/routemap.pdf','_blank')">
+            📄 開啟港鐵官方路線圖（PDF）
+          </button>
+          <div class="hint" style="margin-top:8px;">手機瀏覽器通常唔支援直接內嵌 PDF，所以改用一鍵開啟。</div>
+        </div>
+
         <div class="mapWrap">
           <iframe title="MTR system map (PDF)" src="https://www.mtr.com.hk/archive/en/services/routemap.pdf#view=FitH"></iframe>
         </div>
@@ -698,7 +716,7 @@
   }
 
   /* -------- SVG build: more spacing + labels above + show ALL station names -------- */
-  let scale = 1;
+  let scale = (window.matchMedia("(max-width: 700px)").matches ? 1.0 : 1.15); // NEW default zoom
 
   function applyZoom(){
     const svg = document.querySelector("#svgMount svg");
@@ -707,15 +725,13 @@
   }
 
   function buildSvg(){
-    // Wider viewBox so every station name has room
-    const width = 2000;     // <— 大幅加闊
-    const rowGap = 90;      // <— 線與線之間更疏
+    const width = 2000;
+    const rowGap = 90;
     const topPad = 90;
     const leftPad = 140;
     const rightPad = 80;
 
     const lineOrder = ["ISL","TWL","KTL","TKL","SIL","DRL","TCL","AEL","EAL","TML"];
-
     const height = topPad + rowGap*(lineOrder.length-1) + 120;
 
     const svgNS = "http://www.w3.org/2000/svg";
@@ -742,7 +758,7 @@
       const span = (width - leftPad - rightPad);
       const step = count>1 ? span/(count-1) : span;
 
-      // line name ABOVE the color line
+      // line name ABOVE the color line (clickable)
       const label = document.createElementNS(svgNS, "text");
       label.setAttribute("class","lineLabel");
       label.setAttribute("x", 24);
@@ -752,7 +768,7 @@
       label.addEventListener("click", ()=>toggleLine(lk));
       svg.appendChild(label);
 
-      // path
+      // path (NOT clickable now)
       let d = "";
       for(let i=0;i<count;i++){
         const x = leftPad + i*step;
@@ -765,10 +781,10 @@
       path.setAttribute("class","linePath");
       path.setAttribute("stroke", line.color);
       path.setAttribute("d", d);
-      path.addEventListener("click", ()=>toggleLine(lk));
+      // NEW: removed path click to avoid misclick
       g.appendChild(path);
 
-      // stations (dot + name for EVERY station)
+      // stations
       stations.forEach((id, i)=>{
         const x = leftPad + i*step;
 
@@ -787,7 +803,6 @@
         });
         g.appendChild(dot);
 
-        // ALL names shown — alternate above/below to reduce overlap
         const t = document.createElementNS(svgNS, "text");
         t.setAttribute("class","stationText");
         t.setAttribute("x", x);
@@ -796,7 +811,6 @@
         const above = (i % 2 === 0);
         t.setAttribute("y", above ? (y - 14) : (y + 26));
         t.textContent = stationLabel(id);
-
         t.addEventListener("click", (e)=>{
           e.stopPropagation();
           lockStation(id);
@@ -848,7 +862,6 @@
       const lk = node.getAttribute("data-line");
       const dim = (!allMode && !active.has(lk));
 
-      // if node is label text:
       if(node.classList && node.classList.contains("lineLabel")){
         node.classList.toggle("dimmed", dim);
       }else{
@@ -862,10 +875,11 @@
   function syncSvgLockGlow(){
     const svg = $("#svgMount svg");
     if(!svg) return;
+
     svg.querySelectorAll(".stationDot").forEach(dot=>{
-      dot.classList.remove("selectedGlow");
+      dot.classList.remove("selectedGlow","lockedDot");
       if(state.lockedStationId && dot.getAttribute("data-station")===state.lockedStationId){
-        dot.classList.add("selectedGlow");
+        dot.classList.add("selectedGlow","lockedDot");
       }
     });
   }
@@ -951,9 +965,50 @@
     applyZoom();
   });
   $("#zoomReset").addEventListener("click", ()=>{
-    scale = 1;
+    scale = (window.matchMedia("(max-width: 700px)").matches ? 1.0 : 1.15);
     applyZoom();
   });
+
+  // NEW: drag-to-pan for svgMount
+  (function enableDragScroll(){
+    const box = document.getElementById("svgMount");
+    let down = false, sx=0, sy=0, sl=0, st=0;
+
+    box.addEventListener("pointerdown", (e)=>{
+      down = true;
+      box.setPointerCapture(e.pointerId);
+      box.style.cursor = "grabbing";
+      sx = e.clientX; sy = e.clientY;
+      sl = box.scrollLeft; st = box.scrollTop;
+    });
+
+    box.addEventListener("pointermove", (e)=>{
+      if(!down) return;
+      box.scrollLeft = sl - (e.clientX - sx);
+      box.scrollTop  = st - (e.clientY - sy);
+    });
+
+    box.addEventListener("pointerup", ()=>{
+      down = false;
+      box.style.cursor = "grab";
+    });
+
+    box.addEventListener("pointercancel", ()=>{
+      down = false;
+      box.style.cursor = "grab";
+    });
+  })();
+
+  // NEW: mobile PDF fallback
+  (function mobilePdfFallback(){
+    const isMobile = window.matchMedia("(max-width: 700px)").matches;
+    if(!isMobile) return;
+
+    const wrap = document.querySelector(".mapWrap");
+    const mobile = document.getElementById("pdfMobile");
+    if(wrap) wrap.style.display = "none";
+    if(mobile) mobile.style.display = "block";
+  })();
 
   // init
   renderLineList();
@@ -962,4 +1017,3 @@
 </script>
 </body>
 </html>
-
